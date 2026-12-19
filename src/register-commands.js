@@ -20,11 +20,11 @@ export const commands = [
   new SlashCommandBuilder().setName('roblox').setDescription('Show your linked Roblox account'),
   new SlashCommandBuilder().setName('product_add').setDescription('Add a Roblox Game Pass product').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addStringOption(o=>o.setName('name').setDescription('Product name').setRequired(true))
-    .addStringOption(o=>o.setName('description').setDescription('Product description'))
     .addStringOption(o=>o.setName('gamepass_id').setDescription('Numeric Roblox Game Pass ID').setRequired(true))
     .addStringOption(o=>o.setName('delivery_type').setDescription('How to deliver').setRequired(true).addChoices({name:'Text',value:'text'},{name:'Image URL',value:'image'},{name:'File URL',value:'file'}))
     .addStringOption(o=>o.setName('delivery').setDescription('Text or direct HTTPS file/image URL').setRequired(true))
-    .addStringOption(o=>o.setName('price').setDescription('Display price in Robux').setRequired(true)),
+    .addStringOption(o=>o.setName('price').setDescription('Display price in Robux').setRequired(true))
+    .addStringOption(o=>o.setName('description').setDescription('Product description')),
   new SlashCommandBuilder().setName('product_edit').setDescription('Edit a store product').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addStringOption(o=>o.setName('product_id').setDescription('Product ID').setRequired(true))
     .addStringOption(o=>o.setName('name').setDescription('New product name'))
