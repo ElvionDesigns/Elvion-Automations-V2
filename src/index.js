@@ -195,7 +195,7 @@ client.on('interactionCreate',async interaction=>{
       panel.setThumbnail(client.user.displayAvatarURL());
       if(products.length) {
         for(const p of products) {
-          const detail=(p.description || 'Digital product').slice(0,700);
+          const detail=(p.description || 'Digital product').slice(0,400);
           panel.addFields({name:`${p.name} — ${p.price} Robux`.slice(0,256),value:detail});
         }
         panel.setFooter({text:`${cfgValueBrand(await cfg(interaction.guildId))} • Select a product below to verify your purchase`});
