@@ -1,0 +1,21 @@
+{
+  "name": "elvion-automations-v2",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Black-and-white Discord business automation bot",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "register": "node src/register-commands.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "discord.js": "^14.19.3",
+    "dotenv": "^16.4.7",
+    "mongoose": "^8.9.5",
+    "express": "^4.21.2"
+  }
+}
