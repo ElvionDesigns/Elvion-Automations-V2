@@ -10,6 +10,8 @@ export const commands = [
     .addChannelOption(o=>o.setName('suggestions_channel').setDescription('Suggestions channel').addChannelTypes(ChannelType.GuildText))
     .addRoleOption(o=>o.setName('verified_role').setDescription('Role awarded after Roblox profile verification')),
   new SlashCommandBuilder().setName('ticket_panel').setDescription('Post the commission ticket panel').setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
+  new SlashCommandBuilder().setName('services_panel').setDescription('Post the branded commissions and services panel').setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
+  new SlashCommandBuilder().setName('store_panel').setDescription('Post the main Elvion product shop panel').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild),
   new SlashCommandBuilder().setName('branding').setDescription('Customise this server branding').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addStringOption(o=>o.setName('name').setDescription('Brand name'))
     .addStringOption(o=>o.setName('color').setDescription('Hex colour, e.g. #FFFFFF'))
