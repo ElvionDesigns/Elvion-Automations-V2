@@ -126,6 +126,15 @@ client.on('interactionCreate',async interaction=>{
         g.entries.push(interaction.user.id);await g.save();return interaction.reply({content:'You have entered the giveaway!',ephemeral:true});
       }
       if(action==='suggest_up' || action==='suggest_down') return interaction.reply({content:'Thanks for voting!',ephemeral:true});
+      if(action==='product_buy') {
+        const p=await Product.findOne({_id:id,guildId:interaction.guildId,active:true});
+        if(!p) return interaction.reply({content:'Product not found.',ephemeral:true});
+        const link=await RobloxLink.findOne({discordId:interaction.user.id});
+        if(!link) return interaction.reply({content:'Link your Roblox account first using /verify.',ephemeral:true});
+        await interaction.deferReply({ephemeral:true});
+        const result=await deliverProduct(interaction,p,link.robloxUserId);
+        return interaction.editReply(result.message);
+      }
     }
 
     if(!interaction.isChatInputCommand()) return;
@@ -169,8 +178,8 @@ client.on('interactionCreate',async interaction=>{
       const row=new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`product_buy:${p._id}`).setLabel('Verify purchase').setStyle(ButtonStyle.Secondary));
       return channel.send({embeds:[await embed(interaction.guildId,p.name,`${p.description || 'Digital product'}\n**Price:** ${p.price} Robux\n**Game Pass ID:** ${p.gamepassId}\n\nPurchase the linked Game Pass on Roblox, then press Verify purchase. You must link the Roblox account you used to buy it.`)],components:[row]}).then(()=>interaction.reply({content:'Product posted.',ephemeral:true}));
     }
-    if(cmd==='order_check' || (interaction.isButton() && interaction.customId.startsWith('product_buy:'))) {
-      const productId=cmd==='order_check'?interaction.options.getString('product_id'):interaction.customId.split(':')[1];
+    if(cmd==='order_check') {
+      const productId=interaction.options.getString('product_id');
       const p=await Product.findOne({_id:productId,guildId:interaction.guildId,active:true});
       if(!p) return interaction.reply({content:'Product not found.',ephemeral:true});
       const link=await RobloxLink.findOne({discordId:interaction.user.id});
