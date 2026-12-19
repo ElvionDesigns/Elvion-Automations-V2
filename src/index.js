@@ -42,6 +42,7 @@ const log = async (guildId,actorId,action,details='') => {
   const c=await Config.findOne({guildId});
   if(c?.logChannel) client.channels.fetch(c.logChannel).then(ch=>ch?.send({embeds:[new EmbedBuilder().setColor(0xFFFFFF).setTitle(action).setDescription(details || 'No additional details.').setFooter({text:`Actor: ${actorId}`}).setTimestamp()]})).catch(()=>{});
 };
+const cfgValueBrand = c => c.brandName || 'Elvion Designs';
 const isStaff = member => member.permissions.has(PermissionFlagsBits.ManageGuild) || member.permissions.has(PermissionFlagsBits.ManageChannels);
 
 async function deliverProduct(interaction,product,robloxUserId) {
@@ -169,9 +170,43 @@ client.on('interactionCreate',async interaction=>{
       if(name)c.brandName=name;if(color)c.color=color;if(footer)c.footer=footer;if(banner)c.banner=banner;await c.save();
       return interaction.reply({embeds:[await embed(interaction.guildId,'Branding updated',`Name: **${c.brandName}**\nColour: **${c.color}**\nFooter: **${c.footer}**`)],ephemeral:true});
     }
-    if(cmd==='ticket_panel') {
-      const row=new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('ticket_open').setLabel('Open a commission ticket').setStyle(ButtonStyle.Secondary));
-      return interaction.reply({embeds:[await embed(interaction.guildId,'Commission support','Need a design or commission? Open a private ticket and tell our team what you need.')],components:[row]});
+    if(cmd==='ticket_panel' || cmd==='services_panel') {
+      const row=new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId('ticket_open').setLabel('Start a commission').setEmoji('🎨').setStyle(ButtonStyle.Primary)
+      );
+      const panel=await embed(interaction.guildId,'Services & Commissions',
+        'Turn your ideas into something worth showing off. Browse our services, then open a private ticket to discuss your project with the Elvion team.\n\n' +
+        '**What happens next?**\n' +
+        '1. Open a commission ticket.\n' +
+        '2. Tell us what you need and attach references.\n' +
+        '3. Our team will discuss the details, pricing and turnaround with you.\n\n' +
+        '*Please avoid opening duplicate tickets.*'
+      );
+      panel.setThumbnail(client.user.displayAvatarURL());
+      return interaction.reply({embeds:[panel],components:[row]});
+    }
+    if(cmd==='store_panel') {
+      const products=await Product.find({guildId:interaction.guildId,active:true}).sort({createdAt:-1}).limit(10);
+      const panel=await embed(interaction.guildId,'Elvion Main Store',
+        'Welcome to the **Elvion Main Store**. Browse our digital products below.\n\n' +
+        'Choose a product to begin. Purchases are checked against the Game Pass on your linked Roblox account before delivery.\n\n' +
+        (products.length ? '**Available products**' : 'Our store is being prepared. Please check back soon.')
+      );
+      panel.setThumbnail(client.user.displayAvatarURL());
+      if(products.length) {
+        for(const p of products) {
+          const detail=(p.description || 'Digital product').slice(0,700);
+          panel.addFields({name:`${p.name} — ${p.price} Robux`.slice(0,256),value:detail});
+        }
+        panel.setFooter({text:`${cfgValueBrand(await cfg(interaction.guildId))} • Select a product below to verify your purchase`});
+      }
+      const rows=[];
+      for(let i=0;i<products.length;i+=5) {
+        rows.push(new ActionRowBuilder().addComponents(...products.slice(i,i+5).map(p=>
+          new ButtonBuilder().setCustomId(`product_buy:${p._id}`).setLabel(p.name.slice(0,80)).setStyle(ButtonStyle.Primary)
+        )));
+      }
+      return interaction.reply({embeds:[panel],components:rows});
     }
     if(cmd==='verify') {
       if(!interaction.guildId) return interaction.reply({content:'Run /verify inside the server you want verified in.',ephemeral:true});
