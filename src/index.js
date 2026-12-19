@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import mongoose from 'mongoose';
-import { randomBytes, createHash } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import {
   Client, GatewayIntentBits, Partials, EmbedBuilder, ActionRowBuilder, ButtonBuilder,
   ButtonStyle, ChannelType, PermissionFlagsBits, AttachmentBuilder
@@ -18,7 +18,7 @@ await mongoose.connect(process.env.MONGODB_URI);
 const Schema = mongoose.Schema;
 const model = (name,schema)=>mongoose.models[name] || mongoose.model(name,new Schema(schema,{timestamps:true}));
 const Config = model('GuildConfig',{guildId:{type:String,unique:true},ticketCategory:String,modmailChannel:String,logChannel:String,suggestionsChannel:String,verifiedRole:String,brandName:String,color:String,footer:String,banner:String});
-const OAuthAttempt = model('RobloxOAuthAttempt',{state:{type:String,unique:true},discordId:String,guildId:String,codeVerifier:String,expiresAt:Date});
+const VerificationAttempt = model('RobloxBioVerification',{code:{type:String,unique:true},discordId:String,guildId:String,robloxUserId:String,robloxUsername:String,expiresAt:Date});
 const RobloxLink = model('RobloxLink',{discordId:{type:String,unique:true},robloxUserId:{type:String,unique:true},robloxUsername:String,verifiedAt:Date});
 const Product = model('Product',{guildId:String,name:String,description:String,gamepassId:String,deliveryType:String,delivery:String,price:String,active:{type:Boolean,default:true}});
 const Order = model('Order',{guildId:String,discordId:String,robloxUserId:String,productId:String,gamepassId:String,status:String,deliveredAt:Date,deliveryKey:{type:String,unique:true}});
@@ -174,23 +174,39 @@ client.on('interactionCreate',async interaction=>{
     }
     if(cmd==='verify') {
       if(!interaction.guildId) return interaction.reply({content:'Run /verify inside the server you want verified in.',ephemeral:true});
-      const {ROBLOX_CLIENT_ID,ROBLOX_REDIRECT_URI}=process.env;
-      if(!ROBLOX_CLIENT_ID || !process.env.ROBLOX_CLIENT_SECRET || !ROBLOX_REDIRECT_URI) return interaction.reply({content:'Roblox OAuth is not configured. Add ROBLOX_CLIENT_ID, ROBLOX_CLIENT_SECRET and ROBLOX_REDIRECT_URI in Railway Variables.',ephemeral:true});
-      const redirect=new URL(ROBLOX_REDIRECT_URI);
-      if(redirect.protocol!=='https:' && redirect.hostname!=='localhost') return interaction.reply({content:'ROBLOX_REDIRECT_URI must use HTTPS.',ephemeral:true});
-      const state=randomBytes(32).toString('base64url');
-      const verifier=randomBytes(48).toString('base64url');
-      const challenge=createHash('sha256').update(verifier).digest('base64url');
-      await OAuthAttempt.create({state,discordId:interaction.user.id,guildId:interaction.guildId,codeVerifier:verifier,expiresAt:new Date(Date.now()+10*60*1000)});
-      const auth=new URL('https://apis.roblox.com/oauth/v1/authorize');
-      auth.searchParams.set('client_id',ROBLOX_CLIENT_ID);
-      auth.searchParams.set('redirect_uri',redirect.toString());
-      auth.searchParams.set('scope','openid profile');
-      auth.searchParams.set('response_type','code');
-      auth.searchParams.set('state',state);
-      auth.searchParams.set('code_challenge',challenge);
-      auth.searchParams.set('code_challenge_method','S256');
-      return interaction.reply({content:`**Link your Roblox account**\n[Continue to Roblox authorisation](${auth.toString()})\n\nThe link expires in 10 minutes. Elvion only requests your basic Roblox identity (openid and profile). Only authorise on the official Roblox domain.`,ephemeral:true});
+      const username=interaction.options.getString('username').trim();
+      await interaction.deferReply({ephemeral:true});
+      const lookup=await fetch('https://users.roblox.com/v1/usernames/users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({usernames:[username],excludeBannedUsers:false})});
+      if(!lookup.ok) return interaction.editReply('Roblox username lookup is unavailable right now. Please try again shortly.');
+      const result=await lookup.json();
+      const account=result.data?.[0];
+      if(!account) return interaction.editReply('I could not find that Roblox username. Check the spelling and try again.');
+      const existing=await RobloxLink.findOne({robloxUserId:String(account.id)});
+      if(existing && existing.discordId!==interaction.user.id) return interaction.editReply('That Roblox account is already linked to another Discord account.');
+      const code=randomBytes(5).toString('hex').toUpperCase();
+      await VerificationAttempt.deleteMany({discordId:interaction.user.id,guildId:interaction.guildId});
+      await VerificationAttempt.create({code,discordId:interaction.user.id,guildId:interaction.guildId,robloxUserId:String(account.id),robloxUsername:account.name,expiresAt:new Date(Date.now()+15*60*1000)});
+      return interaction.editReply({embeds:[new EmbedBuilder().setColor(0xFFFFFF).setTitle('Roblox profile verification').setDescription(`1. Open your Roblox profile for **${account.name}**.\n2. Edit your profile description (About).\n3. Temporarily add this code anywhere in the description:\n\n`+`\`\`${code}\`\`\`\n\n4. Save your Roblox profile, then run **/verify_check** in this server.\n\nYour code expires in 15 minutes. Remove it from your description after verification.`)]});
+    }
+    if(cmd==='verify_check') {
+      const attempt=await VerificationAttempt.findOne({discordId:interaction.user.id,guildId:interaction.guildId,expiresAt:{$gt:new Date()}});
+      if(!attempt) return interaction.reply({content:'No active verification found. Run /verify again to get a new code.',ephemeral:true});
+      await interaction.deferReply({ephemeral:true});
+      const profile=await fetch(`https://users.roblox.com/v1/users/${encodeURIComponent(attempt.robloxUserId)}`);
+      if(!profile.ok) return interaction.editReply('Roblox profile lookup failed. Please try again in a moment.');
+      const data=await profile.json();
+      if(!String(data.description||'').includes(attempt.code)) return interaction.editReply('I cannot see your verification code in that Roblox profile description yet. Save it and try /verify_check again.');
+      const already=await RobloxLink.findOne({robloxUserId:attempt.robloxUserId});
+      if(already && already.discordId!==interaction.user.id) return interaction.editReply('That Roblox account is already linked to another Discord account.');
+      await RobloxLink.findOneAndUpdate({discordId:interaction.user.id},{$set:{discordId:interaction.user.id,robloxUserId:attempt.robloxUserId,robloxUsername:attempt.robloxUsername,verifiedAt:new Date()}},{upsert:true,new:true});
+      await VerificationAttempt.deleteMany({discordId:interaction.user.id,guildId:interaction.guildId});
+      const settings=await Config.findOne({guildId:interaction.guildId});
+      if(settings?.verifiedRole) {
+        const member=await interaction.guild.members.fetch(interaction.user.id).catch(()=>null);
+        if(member) await member.roles.add(settings.verifiedRole,'Roblox profile bio code verified').catch(err=>console.error('Verified role assignment failed:',err.message));
+      }
+      await log(interaction.guildId,interaction.user.id,'Roblox account verified',`${attempt.robloxUsername} (${attempt.robloxUserId})`);
+      return interaction.editReply(`Successfully verified **${attempt.robloxUsername}**! Your Roblox account is now linked.${settings?.verifiedRole?' Your verified role has been assigned.':''}`);
     }
     if(cmd==='roblox') {
       const link=await RobloxLink.findOne({discordId:interaction.user.id});
@@ -301,37 +317,6 @@ client.on('interactionCreate',async interaction=>{
 const app=express();
 app.use(express.json({limit:'32kb'}));
 app.get('/health',(_req,res)=>res.json({ok:true,bot:client.isReady(),database:mongoose.connection.readyState===1}));
-app.get('/roblox/oauth/callback',async(req,res)=>{
-  try {
-    const {code,state,error,error_description}=req.query;
-    if(error) return res.status(400).send(`<h2>Roblox authorisation was not completed</h2><p>${String(error_description||error).replace(/[<>&"]/g,'')}</p>Return to Discord and run /verify again.`);
-    if(typeof code!=='string' || typeof state!=='string') return res.status(400).send('Missing OAuth code or state. Please restart with /verify.');
-    const attempt=await OAuthAttempt.findOneAndDelete({state,expiresAt:{$gt:new Date()}});
-    if(!attempt) return res.status(400).send('This verification link is invalid, expired or already used. Please run /verify again.');
-    const {ROBLOX_CLIENT_ID,ROBLOX_CLIENT_SECRET,ROBLOX_REDIRECT_URI}=process.env;
-    const basic=Buffer.from(`${ROBLOX_CLIENT_ID}:${ROBLOX_CLIENT_SECRET}`).toString('base64');
-    const tokenRes=await fetch('https://apis.roblox.com/oauth/v1/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','Authorization':`Basic ${basic}`},body:new URLSearchParams({grant_type:'authorization_code',code,client_id:ROBLOX_CLIENT_ID,redirect_uri:ROBLOX_REDIRECT_URI,code_verifier:attempt.codeVerifier})});
-    const token=await tokenRes.json();
-    if(!tokenRes.ok || !token.access_token) throw new Error('Roblox token exchange failed. Check the OAuth app and exact redirect URI.');
-    const userRes=await fetch('https://apis.roblox.com/oauth/v1/userinfo',{headers:{Authorization:`Bearer ${token.access_token}`}});
-    const user=await userRes.json();
-    if(!userRes.ok || !/^\\d+$/.test(String(user.sub||''))) throw new Error('Roblox did not return a valid account identity.');
-    const robloxUserId=String(user.sub),robloxUsername=String(user.preferred_username||user.nickname||user.name||user.sub);
-    const already=await RobloxLink.findOne({robloxUserId});
-    if(already && already.discordId!==attempt.discordId) throw new Error('This Roblox account is already linked to another Discord account.');
-    await RobloxLink.findOneAndUpdate({discordId:attempt.discordId},{$set:{discordId:attempt.discordId,robloxUserId,robloxUsername,verifiedAt:new Date()}},{upsert:true,new:true});
-    const settings=await Config.findOne({guildId:attempt.guildId});
-    if(settings?.verifiedRole) {
-      const guild=await client.guilds.fetch(attempt.guildId).catch(()=>null);
-      const member=await guild?.members.fetch(attempt.discordId).catch(()=>null);
-      if(member) await member.roles.add(settings.verifiedRole,'Roblox OAuth identity verified').catch(err=>console.error('Verified role assignment failed:',err.message));
-    }
-    res.send('<main style="font-family:Arial;max-width:560px;margin:12vh auto;padding:24px;background:#111;color:#fff;border:1px solid #444;border-radius:14px"><h1>Roblox account verified</h1><p>Your Roblox identity has been securely linked to Discord.</p><p>Return to Discord. You can close this page.</p></main>');
-  } catch(err) {
-    console.error('Roblox OAuth callback:',err);
-    res.status(400).send(`<main style="font-family:Arial;max-width:560px;margin:12vh auto;padding:24px"><h2>Verification could not be completed</h2><p>${String(err.message||'Unknown error').replace(/[<>&"]/g,'')}</p><p>Return to Discord and run /verify again.</p></main>`);
-  }
-});
 app.listen(Number(process.env.PORT)||3000,()=>console.log(`HTTP service listening on ${process.env.PORT||3000}`));
 
 client.login(process.env.DISCORD_TOKEN);
