@@ -7,14 +7,15 @@ const commands = [
     .addChannelOption(o=>o.setName('modmail_channel').setDescription('Staff modmail inbox').addChannelTypes(ChannelType.GuildText))
     .addChannelOption(o=>o.setName('log_channel').setDescription('Audit log channel').addChannelTypes(ChannelType.GuildText))
     .addChannelOption(o=>o.setName('suggestions_channel').setDescription('Suggestions channel').addChannelTypes(ChannelType.GuildText))
-    .addRoleOption(o=>o.setName('verified_role').setDescription('Role awarded after Roblox OAuth verification')),
+    .addRoleOption(o=>o.setName('verified_role').setDescription('Role awarded after Roblox profile verification')),
   new SlashCommandBuilder().setName('ticket_panel').setDescription('Post the commission ticket panel').setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
   new SlashCommandBuilder().setName('branding').setDescription('Customise this server branding').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addStringOption(o=>o.setName('name').setDescription('Brand name'))
     .addStringOption(o=>o.setName('color').setDescription('Hex colour, e.g. #FFFFFF'))
     .addStringOption(o=>o.setName('footer').setDescription('Embed footer text'))
     .addStringOption(o=>o.setName('banner').setDescription('Image URL for embed banner')),
-  new SlashCommandBuilder().setName('verify').setDescription('Start Roblox account verification'),
+  new SlashCommandBuilder().setName('verify').setDescription('Start Roblox profile bio verification').addStringOption(o=>o.setName('username').setDescription('Your Roblox username').setRequired(true)),
+  new SlashCommandBuilder().setName('verify_check').setDescription('Check your Roblox profile description for your verification code'),
   new SlashCommandBuilder().setName('roblox').setDescription('Show your linked Roblox account'),
   new SlashCommandBuilder().setName('product_add').setDescription('Add a Roblox Game Pass product').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addStringOption(o=>o.setName('name').setDescription('Product name').setRequired(true))
