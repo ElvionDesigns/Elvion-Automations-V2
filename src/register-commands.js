@@ -6,7 +6,8 @@ const commands = [
     .addChannelOption(o=>o.setName('ticket_category').setDescription('Category for commission tickets').addChannelTypes(ChannelType.GuildCategory))
     .addChannelOption(o=>o.setName('modmail_channel').setDescription('Staff modmail inbox').addChannelTypes(ChannelType.GuildText))
     .addChannelOption(o=>o.setName('log_channel').setDescription('Audit log channel').addChannelTypes(ChannelType.GuildText))
-    .addChannelOption(o=>o.setName('suggestions_channel').setDescription('Suggestions channel').addChannelTypes(ChannelType.GuildText)),
+    .addChannelOption(o=>o.setName('suggestions_channel').setDescription('Suggestions channel').addChannelTypes(ChannelType.GuildText))
+    .addRoleOption(o=>o.setName('verified_role').setDescription('Role awarded after Roblox OAuth verification')),
   new SlashCommandBuilder().setName('ticket_panel').setDescription('Post the commission ticket panel').setDefaultMemberPermissions(PermissionFlagsBits.ManageChannels),
   new SlashCommandBuilder().setName('branding').setDescription('Customise this server branding').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addStringOption(o=>o.setName('name').setDescription('Brand name'))
