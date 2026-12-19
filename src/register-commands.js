@@ -22,6 +22,14 @@ const commands = [
     .addStringOption(o=>o.setName('delivery_type').setDescription('How to deliver').setRequired(true).addChoices({name:'Text',value:'text'},{name:'Image URL',value:'image'},{name:'File URL',value:'file'}))
     .addStringOption(o=>o.setName('delivery').setDescription('Text or direct HTTPS file/image URL').setRequired(true))
     .addStringOption(o=>o.setName('price').setDescription('Display price in Robux').setRequired(true)),
+  new SlashCommandBuilder().setName('product_edit').setDescription('Edit a store product').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .addStringOption(o=>o.setName('product_id').setDescription('Product ID').setRequired(true))
+    .addStringOption(o=>o.setName('name').setDescription('New product name'))
+    .addStringOption(o=>o.setName('description').setDescription('New description'))
+    .addStringOption(o=>o.setName('price').setDescription('New display price'))
+    .addStringOption(o=>o.setName('delivery').setDescription('New delivery text or URL')),
+  new SlashCommandBuilder().setName('product_delete').setDescription('Delete a store product').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+    .addStringOption(o=>o.setName('product_id').setDescription('Product ID').setRequired(true)),
   new SlashCommandBuilder().setName('product_post').setDescription('Post a product to a channel').setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
     .addStringOption(o=>o.setName('product_id').setDescription('Product ID from product_add').setRequired(true))
     .addChannelOption(o=>o.setName('channel').setDescription('Destination channel').addChannelTypes(ChannelType.GuildText)),
