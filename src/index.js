@@ -87,8 +87,21 @@ client.once('ready',()=>console.log(`Logged in as ${client.user.tag}`));
 client.on('messageCreate',async message=>{
   if(message.author.bot) return;
   if(message.channel.isDMBased()) {
-    const active=await Modmail.findOne({userId:message.author.id,status:'open'});
-    if(!active) return message.reply('To contact the team, send your message here. Staff will be notified when your server has modmail configured.').catch(()=>{});
+    let active=await Modmail.findOne({userId:message.author.id,status:'open'});
+    if(!active) {
+      const configs=await Config.find({modmailChannel:{$exists:true,$ne:''}});
+      for(const c of configs) {
+        const inbox=await client.channels.fetch(c.modmailChannel).catch(()=>null);
+        if(!inbox || !inbox.threads) continue;
+        const thread=await inbox.threads.create({name:`modmail-${message.author.username}`.toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,90),autoArchiveDuration:1440,reason:`Modmail opened by ${message.author.tag}`}).catch(()=>null);
+        if(thread) {
+          active=await Modmail.create({guildId:c.guildId,userId:message.author.id,channelId:thread.id,status:'open'});
+          await thread.send({embeds:[new EmbedBuilder().setColor(0xFFFFFF).setTitle('New modmail conversation').setDescription(`User: ${message.author.tag}\nUser ID: ${message.author.id}\nReply in this thread to message the user.\nUse /modmail_close to close the conversation.`)]});
+          break;
+        }
+      }
+    }
+    if(!active) return message.reply('The support inbox is not configured yet. Please contact a server administrator.').catch(()=>{});
     const ch=await client.channels.fetch(active.channelId).catch(()=>null);
     if(ch) await ch.send({content:`**User message from ${message.author.tag} (${message.author.id}):**`,files:[...message.attachments.values()].map(a=>a.url),embeds:[new EmbedBuilder().setColor(0xFFFFFF).setDescription(message.content || '[Attachment]')]});
     return;
