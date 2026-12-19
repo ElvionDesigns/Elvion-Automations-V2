@@ -2,40 +2,18 @@
 
 A Discord-first business automation bot using Discord.js 14, MongoDB and Railway. Default embeds use a monochrome black-and-white identity.
 
-## Roblox account linking (official Roblox OAuth 2.0)
+## Roblox account linking (profile bio code)
 
-The bot uses Roblox's Authorization Code flow with PKCE and requests only `openid profile`. It does not ask users for Roblox passwords, cookies, or security codes.
+The bot verifies that a Discord member can edit the Roblox profile description for the account they want to link. It does not ask for Roblox passwords, cookies, API keys or OAuth credentials.
 
-### Register the Roblox OAuth app
+1. An administrator runs `/setup` and selects the `verified_role`.
+2. A member runs `/verify username:YourRobloxUsername`.
+3. The bot looks up the public Roblox account and gives the member a one-time code.
+4. The member temporarily adds that code to the About/description field on their Roblox profile.
+5. The member runs `/verify_check`. The bot checks the public Roblox profile description and links the Roblox user ID to their Discord account.
+6. The bot assigns the configured verified role. The member can remove the code from their profile afterwards.
 
-1. Open the [Roblox Creator Dashboard OAuth 2.0 Apps](https://create.roblox.com/dashboard/credentials).
-2. Create an OAuth app and copy its Client ID and Client Secret. Keep the secret private.
-3. Add this exact Redirect URL to the app:
-   `https://YOUR-RAILWAY-DOMAIN/roblox/oauth/callback`
-4. Ensure the app has the `openid` and `profile` identity scopes.
-5. Complete Roblox's required app details/review steps before wider public use.
-
-### Configure Railway
-
-Set these variables in Railway:
-
-- `ROBLOX_CLIENT_ID` — OAuth app client ID.
-- `ROBLOX_CLIENT_SECRET` — OAuth app secret. Never put this in source code or share it.
-- `ROBLOX_REDIRECT_URI` — exact callback URL registered above, including path.
-- `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `MONGODB_URI`, and `PORT` as usual.
-
-The web process must be publicly reachable over HTTPS. The callback route is `GET /roblox/oauth/callback`.
-
-### Configure Discord
-
-1. Run `/setup` and select a Verified role in `verified_role`.
-2. Put the bot's role above the Verified role in Server Settings > Roles.
-3. Ensure the bot has Manage Roles permission.
-4. Run `/verify` inside the server. The user opens Roblox's official authorisation page and approves.
-5. Roblox redirects to the callback. The bot exchanges the one-time code, requests `/v1/userinfo`, and links the returned Roblox subject ID to that Discord account.
-6. Run `/roblox` to view the linked account.
-
-The OAuth state is random, stored server-side, expires after 10 minutes and can be consumed once. PKCE uses S256. The bot does not persist OAuth access or refresh tokens because it only needs the user's identity.
+Codes expire after 15 minutes and are one-time use. A Roblox account can only be linked to one Discord account. Roblox profile visibility and API availability can affect verification; if the public description cannot be read, retry later.
 
 ## Other included foundation
 
