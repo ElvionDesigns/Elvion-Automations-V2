@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import { registerCommands } from './register-commands.js';
 import mongoose from 'mongoose';
 import { randomBytes } from 'node:crypto';
 import {
@@ -39,7 +40,7 @@ const embed = async (guildId,title,description) => {
 const log = async (guildId,actorId,action,details='') => {
   await Audit.create({guildId,actorId,action,details});
   const c=await Config.findOne({guildId});
-  if(c?.logChannel) client.channels.fetch(c.logChannel).then(ch=>ch?.send({embeds:[new EmbedBuilder().setColor(0xFFFFFF).setTitle(action).setDescription(details || 'No additional details.').setFooter({text:`Actor: ${actorId}`}).setTimestamp()})).catch(()=>{});
+  if(c?.logChannel) client.channels.fetch(c.logChannel).then(ch=>ch?.send({embeds:[new EmbedBuilder().setColor(0xFFFFFF).setTitle(action).setDescription(details || 'No additional details.').setFooter({text:`Actor: ${actorId}`}).setTimestamp()]})).catch(()=>{});
 };
 const isStaff = member => member.permissions.has(PermissionFlagsBits.ManageGuild) || member.permissions.has(PermissionFlagsBits.ManageChannels);
 
@@ -319,4 +320,5 @@ app.use(express.json({limit:'32kb'}));
 app.get('/health',(_req,res)=>res.json({ok:true,bot:client.isReady(),database:mongoose.connection.readyState===1}));
 app.listen(Number(process.env.PORT)||3000,()=>console.log(`HTTP service listening on ${process.env.PORT||3000}`));
 
+registerCommands().catch(e=>console.error('Command registration failed:',e.message));
 client.login(process.env.DISCORD_TOKEN);

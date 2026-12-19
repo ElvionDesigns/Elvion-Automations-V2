@@ -1,7 +1,8 @@
 import 'dotenv/config';
+import { fileURLToPath } from 'node:url';
 import { REST, Routes, SlashCommandBuilder, PermissionFlagsBits, ChannelType } from 'discord.js';
 
-const commands = [
+export const commands = [
   new SlashCommandBuilder().setName('setup').setDescription('Configure automation channels').setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .addChannelOption(o=>o.setName('ticket_category').setDescription('Category for commission tickets').addChannelTypes(ChannelType.GuildCategory))
     .addChannelOption(o=>o.setName('modmail_channel').setDescription('Staff modmail inbox').addChannelTypes(ChannelType.GuildText))
@@ -58,10 +59,14 @@ const commands = [
   new SlashCommandBuilder().setName('bot_status').setDescription('Show bot and database status')
 ].map(c=>c.toJSON());
 
-if (!process.env.DISCORD_TOKEN || !process.env.DISCORD_CLIENT_ID) throw new Error('Set DISCORD_TOKEN and DISCORD_CLIENT_ID first.');
-const rest = new REST({version:'10'}).setToken(process.env.DISCORD_TOKEN);
-const route = process.env.DISCORD_GUILD_ID
-  ? Routes.applicationGuildCommands(process.env.DISCORD_CLIENT_ID, process.env.DISCORD_GUILD_ID)
-  : Routes.applicationCommands(process.env.DISCORD_CLIENT_ID);
-await rest.put(route,{body:commands});
-console.log(`Registered ${commands.length} slash commands.`);
+export async function registerCommands(){
+  if (!process.env.DISCORD_TOKEN || !process.env.DISCORD_CLIENT_ID) throw new Error('Set DISCORD_TOKEN and DISCORD_CLIENT_ID first.');
+  const rest = new REST({version:'10'}).setToken(process.env.DISCORD_TOKEN);
+  const route = process.env.DISCORD_GUILD_ID
+    ? Routes.applicationGuildCommands(process.env.DISCORD_CLIENT_ID, process.env.DISCORD_GUILD_ID)
+    : Routes.applicationCommands(process.env.DISCORD_CLIENT_ID);
+  await rest.put(route,{body:commands});
+  console.log(`Registered ${commands.length} slash commands.`);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) await registerCommands();
