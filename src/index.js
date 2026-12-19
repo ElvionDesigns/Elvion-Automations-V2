@@ -184,6 +184,21 @@ client.on('interactionCreate',async interaction=>{
       const p=await Product.create({guildId:interaction.guildId,name:interaction.options.getString('name'),description:interaction.options.getString('description'),gamepassId,deliveryType:interaction.options.getString('delivery_type'),delivery:interaction.options.getString('delivery'),price:interaction.options.getString('price')});
       return interaction.reply({content:`Product created. ID: \`${p._id}\``,ephemeral:true});
     }
+    if(cmd==='product_edit') {
+      const p=await Product.findOne({_id:interaction.options.getString('product_id'),guildId:interaction.guildId,active:true});
+      if(!p) return interaction.reply({content:'Product not found.',ephemeral:true});
+      for(const field of ['name','description','price','delivery']) {
+        const value=interaction.options.getString(field);
+        if(value!==null) p[field]=value;
+      }
+      await p.save();
+      return interaction.reply({content:`Updated **${p.name}**.`,ephemeral:true});
+    }
+    if(cmd==='product_delete') {
+      const p=await Product.findOneAndUpdate({_id:interaction.options.getString('product_id'),guildId:interaction.guildId},{$set:{active:false}});
+      if(!p) return interaction.reply({content:'Product not found.',ephemeral:true});
+      return interaction.reply({content:`Archived **${p.name}**. Existing order records have been preserved.`,ephemeral:true});
+    }
     if(cmd==='product_post') {
       const p=await Product.findOne({_id:interaction.options.getString('product_id'),guildId:interaction.guildId,active:true});
       if(!p) return interaction.reply({content:'Product not found.',ephemeral:true});
