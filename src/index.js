@@ -222,16 +222,36 @@ client.on('interactionCreate',async interaction=>{
       const code=randomBytes(5).toString('hex').toUpperCase();
       await VerificationAttempt.deleteMany({discordId:interaction.user.id,guildId:interaction.guildId});
       await VerificationAttempt.create({code,discordId:interaction.user.id,guildId:interaction.guildId,robloxUserId:String(account.id),robloxUsername:account.name,expiresAt:new Date(Date.now()+15*60*1000)});
-      return interaction.editReply({embeds:[new EmbedBuilder().setColor(0xFFFFFF).setTitle('Roblox profile verification').setDescription(`1. Open your Roblox profile for **${account.name}**.\n2. Edit your profile description (About).\n3. Temporarily add this code anywhere in the description:\n\n`+`\`\`${code}\`\`\`\n\n4. Save your Roblox profile, then run **/verify_check** in this server.\n\nYour code expires in 15 minutes. Remove it from your description after verification.`)]});
+      const instructions = [
+        `1. Open your Roblox profile for **${account.name}**.`,
+        '2. Edit your profile description (About).',
+        '3. Add this code anywhere in the description:',
+        '',
+        `\`${code}\``,
+        '',
+        '4. Save your profile, wait a short moment for Roblox to update, then run **/verify_check**.',
+        '',
+        'The code expires in 15 minutes. Remove it after verification.'
+      ].join('\\n');
+      return interaction.editReply({embeds:[new EmbedBuilder().setColor(0xFFFFFF).setTitle('Roblox profile verification').setDescription(instructions)]});
     }
     if(cmd==='verify_check') {
       const attempt=await VerificationAttempt.findOne({discordId:interaction.user.id,guildId:interaction.guildId,expiresAt:{$gt:new Date()}});
       if(!attempt) return interaction.reply({content:'No active verification found. Run /verify again to get a new code.',ephemeral:true});
       await interaction.deferReply({ephemeral:true});
-      const profile=await fetch(`https://users.roblox.com/v1/users/${encodeURIComponent(attempt.robloxUserId)}`);
+      const profile=await fetch(`https://users.roblox.com/v1/users/${encodeURIComponent(attempt.robloxUserId)}`,{
+        headers:{'Cache-Control':'no-cache','Pragma':'no-cache'},
+        cache:'no-store'
+      });
       if(!profile.ok) return interaction.editReply('Roblox profile lookup failed. Please try again in a moment.');
       const data=await profile.json();
-      if(!String(data.description||'').includes(attempt.code)) return interaction.editReply('I cannot see your verification code in that Roblox profile description yet. Save it and try /verify_check again.');
+      // Compare case-insensitively and ignore whitespace/zero-width characters that can be
+      // introduced when a code is copied into a Roblox profile description.
+      const cleanDescription=String(data.description||'').normalize('NFKC').replace(/[\\s\\u200B-\\u200D\\uFEFF]/g,'').toUpperCase();
+      const cleanCode=String(attempt.code).normalize('NFKC').replace(/[\\s\\u200B-\\u200D\\uFEFF]/g,'').toUpperCase();
+      if(!cleanDescription.includes(cleanCode)) return interaction.editReply(
+        'I still cannot find the verification code in the public Roblox profile description. Make sure you edited the **About** field on the exact account shown above, saved the change, and wait 30–60 seconds before trying again. If it still fails, run **/verify** again to generate a fresh code.'
+      );
       const already=await RobloxLink.findOne({robloxUserId:attempt.robloxUserId});
       if(already && already.discordId!==interaction.user.id) return interaction.editReply('That Roblox account is already linked to another Discord account.');
       await RobloxLink.findOneAndUpdate({discordId:interaction.user.id},{$set:{discordId:interaction.user.id,robloxUserId:attempt.robloxUserId,robloxUsername:attempt.robloxUsername,verifiedAt:new Date()}},{upsert:true,new:true});
