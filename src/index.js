@@ -232,7 +232,7 @@ client.on('interactionCreate',async interaction=>{
         '4. Save your profile, wait a short moment for Roblox to update, then run **/verify_check**.',
         '',
         'The code expires in 15 minutes. Remove it after verification.'
-      ].join('\\n');
+      ].join('\n');
       return interaction.editReply({embeds:[new EmbedBuilder().setColor(0xFFFFFF).setTitle('Roblox profile verification').setDescription(instructions)]});
     }
     if(cmd==='verify_check') {
