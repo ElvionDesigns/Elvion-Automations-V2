@@ -247,8 +247,8 @@ client.on('interactionCreate',async interaction=>{
       const data=await profile.json();
       // Compare case-insensitively and ignore whitespace/zero-width characters that can be
       // introduced when a code is copied into a Roblox profile description.
-      const cleanDescription=String(data.description||'').normalize('NFKC').replace(/[\\s\\u200B-\\u200D\\uFEFF]/g,'').toUpperCase();
-      const cleanCode=String(attempt.code).normalize('NFKC').replace(/[\\s\\u200B-\\u200D\\uFEFF]/g,'').toUpperCase();
+      const cleanDescription=String(data.description||'').normalize('NFKC').replace(/[\s\u200B-\u200D\uFEFF]/g,'').toUpperCase();
+      const cleanCode=String(attempt.code).normalize('NFKC').replace(/[\s\u200B-\u200D\uFEFF]/g,'').toUpperCase();
       if(!cleanDescription.includes(cleanCode)) return interaction.editReply(
         'I still cannot find the verification code in the public Roblox profile description. Make sure you edited the **About** field on the exact account shown above, saved the change, and wait 30–60 seconds before trying again. If it still fails, run **/verify** again to generate a fresh code.'
       );
